@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Descrição do Item</title>
+  <style>
+    body { font-family: Arial; padding: 30px; background: #f5f5f5; }
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      max-width: 700px;
+      margin: auto;
+      box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    }
+    textarea {
+      width: 100%;
+      height: 150px;
+      margin-top: 10px;
+      padding: 10px;
+      font-size: 15px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    button {
+      margin-top: 15px;
+      padding: 10px 20px;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Descrição do Item</h2>
+    <div id="info"></div>
+    <textarea id="descricao" placeholder="Escreva aqui a descrição do item..."></textarea>
+    <button onclick="salvarDescricao()">Salvar</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDyGbrlrxWmcNj9Tm2ZWWa7gvvoil4lyrI",
+      authDomain: "joabe-anotacoes.firebaseapp.com",
+      databaseURL: "https://joabe-anotacoes-default-rtdb.firebaseio.com",
+      projectId: "joabe-anotacoes",
+      storageBucket: "joabe-anotacoes.firebasestorage.app",
+      messagingSenderId: "50670952443",
+      appId: "1:50670952443:web:67880481e8aadec981355e",
+      measurementId: "G-E68TLB4Z1G"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+
+    const ref = doc(db, "itens", id);
+
+    async function carregarDescricao() {
+      const docSnap = await getDoc(ref);
+      if (docSnap.exists()) {
+        const dados = docSnap.data();
+        document.getElementById("info").innerHTML = `
+          <strong>Nome:</strong> ${dados.nome}<br>
+          <strong>Categoria:</strong> ${dados.categoria}<br>
+          <strong>Data:</strong> ${dados.data}<br>
+          <strong>Compra:</strong> R$ ${dados.compra}<br>
+          <strong>Venda:</strong> ${dados.venda ? "R$ " + dados.venda : "Ainda não vendido"}
+        `;
+        document.getElementById("descricao").value = dados.descricao || "";
+      } else {
+        alert("Item não encontrado.");
+      }
+    }
+
+    async function salvarDescricao() {
+      const texto = document.getElementById("descricao").value.trim();
+      await updateDoc(ref, { descricao: texto });
+      alert("Descrição salva com sucesso!");
+    }
+
+    carregarDescricao();
+    window.salvarDescricao = salvarDescricao;
+  </script>
+</body>
+</html>

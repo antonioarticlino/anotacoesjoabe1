@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Compras e Vendas</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: auto;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    }
+
+    input, select, button {
+      padding: 8px;
+      margin: 5px;
+      font-size: 14px;
+    }
+
+    button {
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .btn-add { background: #28a745; color: white; }
+    .btn-edit { background: #ffc107; }
+    .btn-save { background: #007bff; color: white; }
+    .btn-delete { background: #dc3545; color: white; }
+
+    table {
+      width: 100%;
+      margin-top: 20px;
+      border-collapse: collapse;
+    }
+
+    thead {
+      background: #007bff;
+      color: white;
+    }
+
+    th, td {
+      padding: 10px;
+      border: 1px solid #ccc;
+    }
+
+    .lucro {
+      margin-top: 15px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Controle de Compras e Vendas</h2>
+
+    <div>
+      <input id="nome" placeholder="Nome do item">
+      <input id="compra" type="number" placeholder="Valor compra">
+      <input id="venda" type="number" placeholder="Valor venda (opcional)">
+      <input id="data" type="date">
+      <select id="categoria">
+        <option value="">Categoria</option>
+        <option>Fonte</option>
+        <option>SSD</option>
+        <option>HD</option>
+        <option>Memória RAM</option>
+        <option>Placa-mãe</option>
+        <option>Processador</option>
+        <option>Placa de Vídeo</option>
+        <option>Cooler</option>
+        <option>Gabinete</option>
+        <option>Teclado</option>
+        <option>Mouse</option>
+        <option>Monitor</option>
+        <option>Cabo</option>
+      <option>Head-set</option>   
+        <option>Outros</option>
+      </select>
+      <button class="btn-add" onclick="adicionar()">Adicionar</button>
+    </div>
+
+    <div>
+      <label><input type="radio" name="filtro" value="todos" checked onchange="mostrar()"> Todos</label>
+      <label><input type="radio" name="filtro" value="vendidos" onchange="mostrar()"> Vendidos</label>
+      <label><input type="radio" name="filtro" value="naoVendidos" onchange="mostrar()"> Não Vendidos</label>
+    </div>
+
+    <div>
+      <input type="text" id="buscaCategoria" placeholder="🔍 Buscar por categoria..." oninput="mostrar()">
+    </div>
+
+    <div class="lucro" id="lucroTotal">Lucro total: R$ 0,00</div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Compra</th>
+          <th>Venda</th>
+          <th>Lucro</th>
+          <th>Data</th>
+          <th>Categoria</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="tabela"></tbody>
+    </table>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDyGbrlrxWmcNj9Tm2ZWWa7gvvoil4lyrI",
+      authDomain: "joabe-anotacoes.firebaseapp.com",
+      databaseURL: "https://joabe-anotacoes-default-rtdb.firebaseio.com",
+      projectId: "joabe-anotacoes",
+      storageBucket: "joabe-anotacoes.firebasestorage.app",
+      messagingSenderId: "50670952443",
+      appId: "1:50670952443:web:67880481e8aadec981355e",
+      measurementId: "G-E68TLB4Z1G"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+    const db = getFirestore(app);
+    const col = collection(db, "itens");
+
+    async function adicionar() {
+      const nome = document.getElementById('nome').value.trim();
+      const compra = parseFloat(document.getElementById('compra').value);
+      const vendaInput = document.getElementById('venda').value;
+      const venda = vendaInput ? parseFloat(vendaInput) : null;
+      const data = document.getElementById('data').value;
+      const categoria = document.getElementById('categoria').value;
+
+      if (!nome || !compra || !data || !categoria) return alert("Preencha todos os campos obrigatórios.");
+
+      await addDoc(col, { nome, compra, venda, data, categoria });
+      limpar();
+      mostrar();
+    }
+
+    async function mostrar() {
+      const filtro = document.querySelector('input[name="filtro"]:checked').value;
+      const termoBusca = document.getElementById('buscaCategoria')?.value.toLowerCase() || "";
+      const tabela = document.getElementById('tabela');
+      tabela.innerHTML = "";
+      const docs = await getDocs(col);
+      let lucroTotal = 0;
+
+      docs.forEach(d => {
+        const item = d.data();
+        const id = d.id;
+        const vendido = item.venda !== null;
+
+        if ((filtro === 'vendidos' && !vendido) || (filtro === 'naoVendidos' && vendido)) return;
+        if (termoBusca && !item.categoria?.toLowerCase().includes(termoBusca)) return;
+
+        const lucro = vendido ? (item.venda - item.compra).toFixed(2) : "-";
+        if (vendido) lucroTotal += (item.venda - item.compra);
+
+        tabela.innerHTML += `
+          <tr id="linha-${id}">
+            <td contenteditable="false">${item.nome}</td>
+            <td contenteditable="false">${item.compra}</td>
+            <td contenteditable="false">${item.venda ?? ""}</td>
+            <td>${vendido ? "R$ " + lucro : "-"}</td>
+            <td contenteditable="false">${item.data}</td>
+            <td contenteditable="false">${item.categoria}</td>
+            <td>
+              <button class="btn-edit" onclick="editar('${id}')">✏️</button>
+              <button class="btn-save" onclick="salvar('${id}')" style="display:none;">📂</button>
+              <button class="btn-delete" onclick="excluir('${id}')">🗑️</button>
+              <button onclick="detalhes('${id}')">🔍</button>
+            </td>
+          </tr>
+        `;
+      });
+
+      document.getElementById("lucroTotal").innerText = `Lucro total: R$ ${lucroTotal.toFixed(2)}`;
+    }
+
+    async function excluir(id) {
+      await deleteDoc(doc(db, "itens", id));
+      mostrar();
+    }
+
+    function editar(id) {
+      const linha = document.getElementById(`linha-${id}`);
+      const cels = linha.querySelectorAll("td");
+
+      for (let i = 0; i < 6; i++) cels[i].setAttribute("contenteditable", "true");
+
+      linha.querySelector(".btn-edit").style.display = "none";
+      linha.querySelector(".btn-save").style.display = "inline-block";
+    }
+
+    async function salvar(id) {
+      const linha = document.getElementById(`linha-${id}`);
+      const cels = linha.querySelectorAll("td");
+
+      const nome = cels[0].innerText.trim();
+      const compra = parseFloat(cels[1].innerText);
+      const venda = cels[2].innerText.trim() ? parseFloat(cels[2].innerText) : null;
+      const data = cels[4].innerText.trim();
+      const categoria = cels[5].innerText.trim();
+
+      if (!nome || !compra || !data || !categoria) {
+        alert("Campos inválidos.");
+        return;
+      }
+
+      await updateDoc(doc(db, "itens", id), { nome, compra, venda, data, categoria });
+
+      for (let i = 0; i < 6; i++) cels[i].setAttribute("contenteditable", "false");
+
+      linha.querySelector(".btn-edit").style.display = "inline-block";
+      linha.querySelector(".btn-save").style.display = "none";
+
+      mostrar();
+    }
+
+    function limpar() {
+      document.getElementById('nome').value = "";
+      document.getElementById('compra').value = "";
+      document.getElementById('venda').value = "";
+      document.getElementById('data').value = "";
+      document.getElementById('categoria').value = "";
+    }
+
+    function detalhes(id) {
+      window.location.href = `detalhes.html?id=${id}`;
+    }
+
+    window.adicionar = adicionar;
+    window.mostrar = mostrar;
+    window.excluir = excluir;
+    window.editar = editar;
+    window.salvar = salvar;
+    window.detalhes = detalhes;
+
+    mostrar();
+  </script>
+</body>
+</html>
